@@ -162,6 +162,29 @@
         el('div', { class: 'fact' }, el('span', { text: 'Early rows below the floor' }), el('b', { text: String(DATA.early_size) })),
         el('div', { class: 'fact' }, el('span', { text: 'Live-token protocols set aside' }), el('b', { text: String(DATA.live_size) }))));
   }
+  function calibrationPanel() {
+    var list = DATA.category_calibration || [];
+    if (list.length === 0) return null;
+    var shown = list.slice(0, 8);
+    var body = el('tbody');
+    shown.forEach(function (c) {
+      body.appendChild(el('tr', null,
+        el('td', null, el('b', { text: c.category })),
+        el('td', { class: 'num', text: fmtRatio(c.median_ratio) }),
+        el('td', { class: 'num', text: String(c.live_count) }),
+        el('td', { class: 'num', text: fmtUsd(c.median_tvl_usd) })));
+    });
+    return el('section', { class: 'panel model', 'aria-label': 'Category calibration' },
+      el('h2', { text: 'Category calibration' }),
+      el('p', { class: 'sub', text: 'Median market-cap / TVL multiples per category, taken from the protocols in each category whose token already trades. Showing the top ' + shown.length + ' of ' + list.length + ' categories by median multiple. The radar-2 model is checked against these multiples; they do not change any implied value on the board.' }),
+      el('div', { class: 'table-wrap' }, el('table', null,
+        el('thead', null, el('tr', null,
+          el('th', { scope: 'col', text: 'Category' }),
+          el('th', { scope: 'col', text: 'Median mcap / TVL' }),
+          el('th', { scope: 'col', text: 'Live-token protocols' }),
+          el('th', { scope: 'col', text: 'Median TVL' }))),
+        body)));
+  }
   function spotlight() {
     var top = DATA.rows.slice(0, 5);
     return el('section', { class: 'spot', 'aria-label': 'Top five' }, top.map(function (r) {
@@ -293,7 +316,7 @@
   function render() {
     app.textContent = '';
     var shell = el('div', { class: 'shell' });
-    shell.appendChild(header()); shell.appendChild(lede()); shell.appendChild(spotlight()); shell.appendChild(controls());
+    shell.appendChild(header()); shell.appendChild(lede()); shell.appendChild(calibrationPanel()); shell.appendChild(spotlight()); shell.appendChild(controls());
     shell.appendChild(state.tab === 'pre-token' ? boardTable() : liveTable());
     if (state.tab === 'pre-token') shell.appendChild(modelPanel());
     shell.appendChild(footer());

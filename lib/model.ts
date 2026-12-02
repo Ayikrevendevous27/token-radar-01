@@ -148,6 +148,13 @@ export interface CompRow {
   category_median_ratio: number | null;
 }
 
+export interface CategoryCalibration {
+  category: string;
+  live_count: number;
+  median_ratio: number;
+  median_tvl_usd: number;
+}
+
 export interface CategoryMedian {
   category: string;
   median_ratio: number;
@@ -168,6 +175,7 @@ export interface RadarData {
   live: LiveRow[];
   comps: CompRow[];
   category_medians: CategoryMedian[];
+  category_calibration?: CategoryCalibration[];
 }
 
 export class SnapshotError extends Error {
@@ -363,6 +371,39 @@ function median(values: number[]): number | null {
   const s = [...values].sort((a, b) => a - b);
   const mid = Math.floor(s.length / 2);
   return s.length % 2 === 1 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
+}
+
+// Category calibration: for each category, the market multiples of the
+// protocols in it whose token already trades — how many such protocols
+// there are, their median market-cap / TVL, and their median TVL. These
+// are the market multiples the radar-2 model is checked against: a
+// category whose live tokens trade near 3x TVL is a different market
+// from one trading near 0.1x, so the board shows the calibration next
+// to the model instead of hiding it. Display-only: it never feeds back
+// into any implied value.
+export function categoryCalibration(protocols: SnapshotProtocol[]): CategoryCalibration[] {
+  const buckets = new Map<string, SnapshotProtocol[]>();
+  for (const p of protocols) {
+    if (p.mcap_usd === null || p.tvl_usd <= 0) continue;
+    const label = p.category ?? 'Other';
+    const group = buckets.get(label);
+    if (group !== undefined) group.push(p);
+    else buckets.set(label, [p]);
+  }
+  const rows: CategoryCalibration[] = [];
+  for (const [category, group] of buckets) {
+    const ratio = median(group.map((p) => p.mcap_usd! / p.tvl_usd));
+    const tvl = median(group.map((p) => p.tvl_usd));
+    if (ratio === null || tvl === null) continue;
+    rows.push({
+      category,
+      live_count: group.length,
+      median_ratio: Number(ratio.toFixed(4)),
+      median_tvl_usd: Math.round(tvl),
+    });
+  }
+  rows.sort((a, b) => b.median_ratio - a.median_ratio || (a.category < b.category ? -1 : a.category > b.category ? 1 : 0));
+  return rows;
 }
 
 /** Live-token comparables: nearest live protocol in the same category by TVL, plus category medians. */
