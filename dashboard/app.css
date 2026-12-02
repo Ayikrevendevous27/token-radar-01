@@ -108,3 +108,7 @@ tbody tr[data-selected="true"] { background: var(--accent-soft); }
   .field input { min-width: 0; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; } }
+.calibration-all { margin-top: var(--step-3); }
+.calibration-all summary { cursor: pointer; font-weight: 600; padding: var(--step-2) 0; }
+.calibration-all summary:hover { color: var(--accent); }
+.calibration-all .table-wrap { margin-top: var(--step-2); }

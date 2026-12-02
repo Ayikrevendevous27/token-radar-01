@@ -153,6 +153,8 @@ export interface CategoryCalibration {
   live_count: number;
   median_ratio: number;
   median_tvl_usd: number;
+  thin: boolean;
+  reliability_note: string;
 }
 
 export interface CategoryMedian {
@@ -373,6 +375,26 @@ function median(values: number[]): number | null {
   return s.length % 2 === 1 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
 }
 
+// How many live-token protocols a calibration median needs before it can
+// be read as a market fact rather than a hint. Below this count a single
+// protocol's multiple can drag the median a long way — one live protocol
+// at 400x TVL makes a whole category look like a 400x market, when it is
+// really one protocol's story. The flag is display-only: it never feeds
+// back into any implied value.
+export const CALIBRATION_THIN_MIN = 3;
+
+// Plain-words reliability note for a calibration group, from the number
+// of live-token protocols behind its median. The dashboard shows this
+// next to the median ratio so a reader can tell at a glance which
+// multiples rest on a crowd and which rest on one or two names.
+export function calibrationReliabilityNote(liveCount: number): string {
+  if (liveCount <= 0) return 'no live-token protocols behind this median';
+  if (liveCount < CALIBRATION_THIN_MIN) {
+    return `thin — median from ${liveCount} live-token protocol${liveCount === 1 ? '' : 's'}, read with care`;
+  }
+  return `based on ${liveCount} live-token protocols`;
+}
+
 // Category calibration: for each category, the market multiples of the
 // protocols in it whose token already trades — how many such protocols
 // there are, their median market-cap / TVL, and their median TVL. These
@@ -400,6 +422,8 @@ export function categoryCalibration(protocols: SnapshotProtocol[]): CategoryCali
       live_count: group.length,
       median_ratio: Number(ratio.toFixed(4)),
       median_tvl_usd: Math.round(tvl),
+      thin: group.length < CALIBRATION_THIN_MIN,
+      reliability_note: calibrationReliabilityNote(group.length),
     });
   }
   rows.sort((a, b) => b.median_ratio - a.median_ratio || (a.category < b.category ? -1 : a.category > b.category ? 1 : 0));

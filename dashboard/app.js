@@ -20,6 +20,18 @@
   function fmtPct(n) { if (n === null || n === undefined || !isFinite(n)) return 'n/a'; return (n > 0 ? '+' : '') + n.toFixed(2) + '%'; }
   function fmtAge(d) { if (d === null || d === undefined) return 'unknown'; if (d >= 365) return (d / 365).toFixed(1) + 'y'; return Math.max(0, Math.round(d)) + 'd'; }
   function fmtRatio(n) { if (n === null || n === undefined || !isFinite(n)) return 'n/a'; return n.toFixed(2) + 'x'; }
+  // Plain-words reliability note for one calibration row. The model ships
+  // the note in the row itself (reliability_note); the fallback below
+  // recomputes the same words from the live-protocol count so older
+  // data.js files still read correctly. Thin groups are named as thin
+  // in words — a bare dot or icon would not say why the median is shaky.
+  function reliabilityNote(c) {
+    if (!c) return '';
+    if (c.reliability_note) return c.reliability_note;
+    var n = c.live_count || 0;
+    if (n < 3) return 'thin — median from ' + n + ' live-token protocol' + (n === 1 ? '' : 's') + ', read with care';
+    return 'based on ' + n + ' live-token protocols';
+  }
 
   function categoryMult(cat) {
     var c = (cat || '').toLowerCase();
@@ -170,20 +182,47 @@
     shown.forEach(function (c) {
       body.appendChild(el('tr', null,
         el('td', null, el('b', { text: c.category })),
-        el('td', { class: 'num', text: fmtRatio(c.median_ratio) }),
+        el('td', { class: 'num' },
+          el('span', { text: fmtRatio(c.median_ratio) }),
+          c.thin ? el('span', { class: 'sub', text: ' thin — read with care' }) : null),
         el('td', { class: 'num', text: String(c.live_count) }),
-        el('td', { class: 'num', text: fmtUsd(c.median_tvl_usd) })));
+        el('td', { class: 'num', text: fmtUsd(c.median_tvl_usd) }),
+        el('td', null, el('span', { class: 'sub', text: reliabilityNote(c) }))));
     });
-    return el('section', { class: 'panel model', 'aria-label': 'Category calibration' },
-      el('h2', { text: 'Category calibration' }),
-      el('p', { class: 'sub', text: 'Median market-cap / TVL multiples per category, taken from the protocols in each category whose token already trades. Showing the top ' + shown.length + ' of ' + list.length + ' categories by median multiple. The radar-2 model is checked against these multiples; they do not change any implied value on the board.' }),
+    var allBody = el('tbody');
+    list.forEach(function (c) {
+      allBody.appendChild(el('tr', null,
+        el('td', null, el('b', { text: c.category })),
+        el('td', { class: 'num' },
+          el('span', { text: fmtRatio(c.median_ratio) }),
+          c.thin ? el('span', { class: 'sub', text: ' thin — read with care' }) : null),
+        el('td', { class: 'num', text: String(c.live_count) }),
+        el('td', { class: 'num', text: fmtUsd(c.median_tvl_usd) }),
+        el('td', null, el('span', { class: 'sub', text: reliabilityNote(c) }))));
+    });
+    var fullList = el('details', { class: 'calibration-all' },
+      el('summary', { text: 'All ' + list.length + ' categories' }),
       el('div', { class: 'table-wrap' }, el('table', null,
         el('thead', null, el('tr', null,
           el('th', { scope: 'col', text: 'Category' }),
           el('th', { scope: 'col', text: 'Median mcap / TVL' }),
           el('th', { scope: 'col', text: 'Live-token protocols' }),
-          el('th', { scope: 'col', text: 'Median TVL' }))),
-        body)));
+          el('th', { scope: 'col', text: 'Median TVL' }),
+          el('th', { scope: 'col', text: 'Reliability' }))),
+        allBody)));
+    return el('section', { class: 'panel model', 'aria-label': 'Category calibration' },
+      el('h2', { text: 'Category calibration' }),
+      el('p', { class: 'sub', text: 'Median market-cap / TVL multiples per category, taken from the protocols in each category whose token already trades. Showing the top ' + shown.length + ' of ' + list.length + ' categories by median multiple. The radar-2 model is checked against these multiples; they do not change any implied value on the board.' }),
+      el('p', { class: 'sub', text: 'Medians from fewer than 3 live-token protocols are thin and should be read with care: with so few protocols behind the number, one protocol\'s multiple can move the median a long way. A thin median is flagged in words next to its ratio and in the Reliability column — a category with a single live token at 400x TVL is one protocol\'s story, not a market.' }),
+      el('div', { class: 'table-wrap' }, el('table', null,
+        el('thead', null, el('tr', null,
+          el('th', { scope: 'col', text: 'Category' }),
+          el('th', { scope: 'col', text: 'Median mcap / TVL' }),
+          el('th', { scope: 'col', text: 'Live-token protocols' }),
+          el('th', { scope: 'col', text: 'Median TVL' }),
+          el('th', { scope: 'col', text: 'Reliability' }))),
+        body)),
+      fullList);
   }
   function spotlight() {
     var top = DATA.rows.slice(0, 5);
