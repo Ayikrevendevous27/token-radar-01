@@ -1,0 +1,7 @@
+out/
+kit/
+comp.json
+req.json
+*.tar.gz
+transcripts.tar.gz
+transcripts/
